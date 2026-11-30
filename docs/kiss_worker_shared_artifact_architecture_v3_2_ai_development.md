@@ -1,16 +1,12 @@
 # KISS Worker × Shared Artifact Network — 总体架构与 AI 开发实施指南
 
-> **版本**：v3.2.3 开发启动审查稿（保留文件名）\
-> **整理日期**：2026-11-30（v3.2 原稿：2026-10-11；v3.2.2：2026-10-23）\
+> **版本**：v3.2.4 开发启动定稿（保留文件名）\
+> **整理日期**：2026-11-30\
 > **代码仓库**：[`fishjar/kiss-worker`](https://github.com/fishjar/kiss-worker)  
 > **仓库形式**：单一公开 GitHub Monorepo  
 > **部署决策**：普通用户一个 `kiss-worker`，同时承载既有个人同步和可选的 Shared Artifact Node；官方另行部署 Control Plane  
-> **文档用途**：供维护者审查和后续分阶段实施。执行依据为本仓库当前总纲、任务引用的契约和获准决策；旧稿仅供追溯。有依赖条件仅见于未入库旧稿时，先将必要条款补入相应契约。当前任务限文档。\
-> **更新说明（v3.2）**：在 v3.1 免费预算和贡献者 10 台客户端限制上，正式确定 Contributor Key 可轮换且 ID 不变、严格隔离旧 `AUTH_VALUE`、官方控制面公钥锚定、`dev` 开发/`master` 发布、新模块 TypeScript、Namespace 双版本演进、持凭据访问共享网络、所有者直连本地节点统计，以及中心化资源预算与扩容路线。
-> **上游设计基础**：用户提供的 `shared_artifact_network_architecture_v2(1).md`。本文保留其 Namespace / Resource / Candidate / Blob / Submission、HRW、双副本、D1/R2/KV、签名发布等总体思路，并结合当前 `kiss-worker` 源码修订实施方案。
-> **修订记录**：v3.2.1 统一匿名读、放置、凭证期限，补齐交接/授权/预算恢复/升级约束；v3.2.2 对外部审查的 15 项意见逐条复核，结论见 §19.4，采纳有效风险并纠正过时平台判断与不安全替代方案。§18 中待冻结的参数与方案仍需协议评审，不能将本稿当作已验证的线协议。
-
-v3.2.3 确认首个试点为**公开视频的语音转写字幕**，补齐旧数据大小边界、目录续期和平台费用控制。接手任务从[开发启动页](development-start.md)进入，旧协议的实际输入输出见[兼容契约](legacy-sync-contract.md)。§19.1–§19.4 保留历史核查日期。
+> **文档导航**：接手开发从[开发启动页](development-start.md)进入；旧协议输入输出见[旧同步兼容契约](legacy-sync-contract.md)；已拍板决策与各阶段冻结门禁见[架构决策台账](decisions.md)；历史版本核查与外部评审记录归档于[评审归档](archive/review-log.md)。
+> **首个试点**：**公开视频的语音转写字幕**（`speech.transcript/v1`，MVP 只共享完整视频转写）。
 
 ---
 
@@ -74,7 +70,7 @@ v3.2.3 确认首个试点为**公开视频的语音转写字幕**，补齐旧数
 
 ## 2. `kiss-worker` 基线与验证范围
 
-> 2026-11-30 通过远端引用确认，默认分支 `master` 和 `dev` 同指 `7f6efdec4d97e1d6ed816db5f7d58cd8a65de9c0`。本地文档分支 `feat/pre-docs` 的 HEAD 是 `976155e`，本次以其工作区中的 v3.2.2 为修订起点。运行时代码与上述开发基线一致。当前可部署功能为个人同步；Shared Node、Control Plane、Bootstrap 均属规划。云端资源与既有用户部署须在隔离环境另验。
+> 2026-11-30 通过远端引用确认，默认分支 `master` 和 `dev` 同指 `7f6efdec4d97e1d6ed816db5f7d58cd8a65de9c0`。当前可部署功能为个人同步；Shared Node、Control Plane、Bootstrap 均属规划。云端资源与既有用户部署须在隔离环境另验。当前 `wrangler.toml` 的 `compatibility_date` 为 `2023-07-28`，在 P1/P2 引入 WebCrypto Ed25519 与流式 Hash 前须显式评估升级并验证 Legacy 回归。
 
 | 项目 | 当前事实 | v3 对策 |
 |---|---|---|
@@ -91,7 +87,7 @@ v3.2.3 确认首个试点为**公开视频的语音转写字幕**，补齐旧数
 
 现有 `.github/workflows/worker.yaml` 在 `master` push 及手工/外部 dispatch 时运行，凭据存在即执行 `wrangler deploy`；它尚不是 §12 设想的签名 Release 链。后续须验证 dispatch 的分支限制和唯一生产部署入口，不能把目标架构当成既有保障。
 
-两个现有工作流都没有 `pull_request` 触发器。`docker.yml` 在 `master` push 时测试并发布双架构镜像。若要将自动检查作为合入 `dev` 的条件，需单独交付并验证仅测试的 PR 流程，发布凭据留在发布任务。启动期可按 §16.1 在本地取得证据。
+两个现有工作流都没有 `pull_request` 触发器。`docker.yml` 在 `master` push 时测试并发布双架构镜像。建议在 **P0 或 P1 早期**独立交付仅测试的 PR CI 工作流（覆盖 Worker 测试、dry-run build、Go 测试与 `go vet`，不含发布凭据），作为合入 `dev`/`master` 的自动门禁；启动前可按 §16.1 在本地取得证据。
 
 ### 2.1 现有协议必须冻结的细节
 
@@ -175,7 +171,7 @@ kiss-worker/
 ├── src/
 │   └── index.js                 # 原入口兼容桥（过渡期必须保留）
 ├── wrangler.toml                # 原地升级入口，保留 name/bindings
-├── package.json                # 维护现有 npm deploy/build 接口
+├── package.json                # 根包配置（P0 用 npm，P1 一次性切换 pnpm）
 ├── apps/
 │   ├── node/
 │   │   ├── src/
@@ -183,6 +179,7 @@ kiss-worker/
 │   │   │   ├── legacy-sync/     # 从现有 src/index.js 提取，旧协议不变
 │   │   │   ├── artifact/
 │   │   │   ├── identity/
+│   │   │   ├── quota/           # Free Safe Mode 与原子预算账本
 │   │   │   ├── replication/
 │   │   │   └── admin/
 │   │   ├── migrations/          # 新共享 D1 的 SQL migrations
@@ -194,6 +191,7 @@ kiss-worker/
 │       └── tests/
 ├── packages/
 │   ├── protocol/                # 线协议、错误码、规范化
+│   ├── auth/                    # Capability / PoP / 信任根验签
 │   ├── placement/               # HRW、membership 测试向量
 │   ├── crypto/                  # Hash/Signature 标准对象
 │   ├── schemas/                 # 公共校验
@@ -207,9 +205,15 @@ kiss-worker/
 ├── legacy/
 │   └── docker-go/              # Go 后端迁移入此处（晚于 Cloudflare 稳定版）
 ├── docs/
+│   ├── development-start.md     # 任务入口与分阶段任务卡
+│   ├── decisions.md             # 已拍板决策与分阶段冻结门禁
+│   ├── legacy-sync-contract.md  # 旧同步兼容契约
+│   ├── protocol.md              # （P2 创建）线协议与测试向量规范
+│   ├── api.md                   # （P2 创建）Node 与 Control Plane HTTP API
+│   └── archive/                 # 历史评审与核查归档
 ├── tests/
 ├── .github/workflows/
-├── pnpm-workspace.yaml
+├── pnpm-workspace.yaml          # P1 引入，同步移除根 package-lock.json 避免双 lockfile
 └── README.md
 ```
 
@@ -257,6 +261,7 @@ kiss-worker/
 | `POST /v1/resources/:id/candidates` | 贡献者 | Official Capability + Device PoP + Submission 内容签名 | 共享 D1/R2 |
 | `POST /v1/internal/replicate` | 节点 | 官方 Node Certificate + 请求签名 + epoch + 数据授权证据 | 共享 D1/R2 |
 | `POST /v1/internal/repair` | 节点 | 官方 Node Certificate + 请求签名 + epoch + 数据授权证据 | 共享 D1/R2 |
+| `GET /v1/node/me/{stats,budget,status}` | 节点拥有者 | 绑定本节点的 Owner 授权 + Device PoP + `node:stats:read` | Node 本地账本 |
 | `POST /v1/node/admin/*` | 节点拥有者 | 绑定本节点的 Owner 授权 + Device PoP + 管理 scope/撤销检查 | Node 设置 |
 
 ### 5.1 Router 约束
@@ -309,7 +314,7 @@ Namespace
 
 ### 6.2 ID 设计需要更严格
 
-旧 v2 的 `SHA256(resource_id || blob_hash || output_schema_version)` 仅为思路草案；v3 应在 `docs/protocol.md` 明确以下规则，禁止各模块自行字符串拼接：
+旧 v2 的 `SHA256(resource_id || blob_hash || candidate_schema_version)` 仅为思路草案；v3 应在 `docs/protocol.md`（P2 创建）明确以下规则，禁止各模块自行字符串拼接：
 
 ```text
 ResourceDescriptor:
@@ -320,7 +325,7 @@ Blob:
   blob_hash = SHA256(exact stored bytes)
 
 Candidate:
-  candidate_id = SHA256(domain-separated framing(resource_id, blob_hash, output_schema_version))
+  candidate_id = SHA256(domain-separated framing(resource_id, blob_hash, candidate_schema_version))
 
 Submission:
   submission_id = SHA256(domain-separated framing(candidate_id, producer_id,
@@ -346,7 +351,7 @@ Submission:
 
 公开网络必须只收允许公开分发的数据。用户私有网页、私人图片、API Key、认证 Cookie、私聊内容等不得静默上传。
 
-**首个试点已定为 `speech.transcript/v1`**，限用户明确选择、可公开分发的公开视频转写字幕。试点协议样例应来自客户端真实数据形状：现有 ASR 本地缓存区分视频、音轨、媒体版本、时长、语言、处理阶段及已覆盖区间。P2 需规定同视频换轨/剪辑后的身份、时间单位、完整与部分结果、可公开字段，以及读取后如何验证归属和完整性。设备或模型配置参与本地缓存签名，直接复用会把同一任务拆成不同 Resource。共享 Descriptor 采用字段白名单；原始音频、私有 URL、服务配置与本地缓存包留在客户端。其他 Namespace 按需另行评审。参照客户端[媒体身份和覆盖记录](https://github.com/fishjar/kiss-translator/blob/a0d553345357a70714d058bf9912732021130124/src/subtitle/asr/cacheStore.js)和[分阶段签名](https://github.com/fishjar/kiss-translator/blob/a0d553345357a70714d058bf9912732021130124/src/subtitle/asr/signatures.js)。
+**首个试点已定为 `speech.transcript/v1`**，限用户明确选择、可公开分发的公开视频转写字幕。**已拍板 MVP 边界（决策 D-05）**：首版**只共享完整视频转写字幕**（不支持局部区间分段共享与拼接），超过 1 MiB 默认上限的转写由客户端仅存本地；Descriptor 结构通过 `platform` 字段保留多平台扩展性，首批优先 YouTube 等视频 ID 与音轨明确的公开平台。试点协议样例应来自客户端真实数据形状：现有 ASR 本地缓存区分视频、音轨、媒体版本、时长、语言、处理阶段及已覆盖区间。P2 需规定同视频换轨/剪辑后的身份、时间单位、完整覆盖判定阈值、可公开字段，以及读取后如何验证归属和完整性。设备或模型配置参与本地缓存签名，直接复用会把同一任务拆成不同 Resource。共享 Descriptor 采用字段白名单；原始音频、私有 URL、服务配置与本地缓存包留在客户端。其他 Namespace 按需另行评审。参照客户端[媒体身份和覆盖记录](https://github.com/fishjar/kiss-translator/blob/a0d553345357a70714d058bf9912732021130124/src/subtitle/asr/cacheStore.js)和[分阶段签名](https://github.com/fishjar/kiss-translator/blob/a0d553345357a70714d058bf9912732021130124/src/subtitle/asr/signatures.js)。
 
 ### 6.4 Namespace 的新增、升级和淘汰（v3.2 必须预留）
 
@@ -373,10 +378,11 @@ KISS Worker (one script)
 ├── AUTH_VALUE           Worker Secret：旧客户端私人同步密钥
 ├── KV                   旧 KV namespace；不能删除
 ├── SYNC_OBJECT          旧 Durable Object binding；不能更名
-├── ARTIFACT_DB          NEW D1：共享 Artifact 元数据
+├── ARTIFACT_DB          NEW D1：共享 Artifact 元数据、配额账本与 Node 密钥
 ├── ARTIFACT_BLOBS       NEW R2：不可变 Blob
 ├── DEPLOY_HOOK_URL      可选 Worker Secret：节点自身自动部署
-└── SHARED_NODE_ENABLED  默认 false 的功能标志（不能越权开通）
+├── NODE_PROFILE         默认 "personal"（personal | hybrid | shared）
+└── SHARED_NODE_ENABLED  默认 false 的功能标志（与 NODE_PROFILE 双重确认，不能越权开通）
 ```
 
 新的 Node **不必绑定 Control Plane 的中心 KV**；中心 KV/D1 只存在于官方 Control Plane。
@@ -459,7 +465,7 @@ CREATE TABLE candidates (
   candidate_id TEXT PRIMARY KEY,
   resource_id TEXT NOT NULL REFERENCES resources(resource_id),
   blob_hash TEXT NOT NULL REFERENCES blobs(blob_hash),
-  output_schema_version INTEGER NOT NULL,
+  candidate_schema_version INTEGER NOT NULL,
   state TEXT NOT NULL CHECK (state IN
     ('PENDING','ACTIVE','LOW_QUALITY','REJECTED','TOMBSTONED')),
   created_at INTEGER NOT NULL,
@@ -526,7 +532,7 @@ CREATE TABLE upgrade_state (
 
 此 Schema 是参考初稿。真实 migration 应补充外键约束、索引、幂等性、逻辑删除语义、孤儿对象修复方式，并经 D1 实测。
 
-还需存储/关联 §7.4 的编码解释、§10.5 的 Submission 签名与治理事件、§9.5 的交接进度，以及 §13.3 的独立容量账本和操作预约。`candidates.state` 是可重建的本地投影，不能代替经授权的状态事件；`updated_at` 不作为跨节点冲突裁决依据。Schema 草案中的 `output_schema_version` 与 §6.4 的 `candidate_schema_version` 在 P2 必须选定唯一线协议字段名，并固定映射，不能出现两份可独立修改的版本值。
+还需存储/关联 §7.4 的编码解释、§10.5 的 Submission 签名与治理事件、§9.5 的交接进度、§13.3 的独立容量账本和操作预约，以及 §13.4 的节点身份密钥与一次性绑定消费状态（如 `node_keys` / `owner_setup_state`）。`candidates.state` 是可重建的本地投影，不能代替经授权的状态事件；`updated_at` 不作为跨节点冲突裁决依据。统一采用 `candidate_schema_version` 作为线协议与本地存储的唯一字段名。
 
 **查询与完整性契约**：
 
@@ -574,9 +580,9 @@ target_owners = HRW(resource_id, eligible, placement_algorithm_version).top(2)
 
 **资格筛选必须与 Resource 的候选结果无关。** `placement_group_id` 由签名 Namespace Policy 确定；组内节点承诺支持该组写入的全部 Schema 和基准对象上限。更大对象或不兼容 Schema 不能临时换一组 Owner：必须先评审为新的 Namespace/任务语义，或拒绝该写入。当前剩余空间、一次 timeout、本地延迟排名均不进入资格筛选；满额节点返回错误，客户端只尝试其他当前 Owner。
 
-MVP 正式写入要求至少两个合格节点；不足两个时返回 `503 INSUFFICIENT_REPLICAS`，允许已存在内容在有效授权下读取。本地隔离的单节点 P3 可使用独立测试档案，不得将其成功响应当成正式双副本验收。节点本地提交后暂未复制的状态仍按 §10.1 返回 `local_committed`，不是双副本承诺。
+MVP 正式写入要求至少两个合格节点；不足两个时返回 `503 INSUFFICIENT_REPLICAS`，允许已存在内容在有效授权下读取。本地隔离的单节点 P3 可使用独立测试档案，不得将其成功响应当成正式双副本验收。节点本地提交后暂未复制的状态仍按 §10.1 返回 `local_committed`，不是双副本承诺。冷启动阶段由官方部署至少 2–3 个种子 `ACTIVE` 节点满足最低写入副本门槛。
 
-同一 Contributor 可拥有多台 Node，两个不同的 `node_id` 可能随一次账户停用而同时离线。P2 需确认“双副本”只承诺两次节点确认，还是要求两个不同的已登记所有者；若要求后者，Directory、资格筛选、HRW 向量和不足副本的判定都要体现该规则。不同 Contributor ID 也不足以证明物理或云账户独立。
+**双副本故障域语义（已拍板决策 D-09）**：MVP 双副本仅要求**两个不同的 `node_id`**（纯 HRW Top 2），不强制要求两个不同的 `contributor_id`；文档与界面须诚实说明这仅代表两台独立节点确认，不保证物理机房或云账户级的故障隔离。
 
 ### 9.2 节点状态
 
@@ -919,7 +925,8 @@ Free 每次 Worker 调用上限 50 个子请求，每次调用的 D1 查询上�
 # 注意：实际 Wrangler vars 要么在 wrangler.toml 要么通过安装向导生成；
 # 此处为配置示意，Secret 不写入仓库。
 [vars]
-SHARED_NODE_ENABLED = "false"         # 老用户默认关闭
+NODE_PROFILE = "personal"             # personal | hybrid | shared；默认 personal
+SHARED_NODE_ENABLED = "false"         # 老用户默认关闭（与 NODE_PROFILE 双重保护）
 SHARED_BUDGET_MODE = "free_safe"       # free_safe | custom
 SHARED_R2_STORAGE_CLASS = "Standard"   # 不启用 Infrequent Access
 SHARED_MAX_STORED_BYTES = "536870912"  # 512 MiB，所有 Blob+未完成保留额
@@ -1021,8 +1028,8 @@ Contributor Identity（属于人/贡献账户）：
    owner private key 仅由所有者本地保存和导出备份；公钥通过 key_version 可更换，贡献积分/Node/Device 关联 ID 不变
 
 Node Identity（属于一台志愿节点）：
-   独立 Ed25519 keypair
-   node_id，node signing private key 仅用于 node-to-node/registration
+   独立 Ed25519 keypair（已拍板决策 D-08：首次启用共享时由 Worker 自动生成并存本地 D1，支持密钥轮换）
+   node_id，node signing private key 仅用于 node-to-node/registration，绝不导出
    contributor_id 可拥有多个 node_id
 
 Device Identity（属于一个客户端实例）：
@@ -1047,7 +1054,7 @@ Contributor Key 对同一关联签名
     ↓ 设备 1 作为第一个 ACTIVE Device
 ```
 
-- `OWNER_SETUP_TOKEN` 和历史 `AUTH_VALUE` 分离，并限定一次使用、短有效期、仅 HTTPS、失败限流，Node 初始化完成后销毁/禁用其校验状态。若用户没有自动安装器，需通过 Cloudflare Dashboard 手动配置一次该 Secret，不可公开无验证的 owner-claim 接口。
+- `OWNER_SETUP_TOKEN` 和历史 `AUTH_VALUE` 分离，并限定一次使用、短有效期、仅 HTTPS、失败限流。由于 Worker 运行时无法通过代码删除自身的 Worker Secret，节点初始化完成后须在本地 D1 原子写入“已完成绑定”标记以永久禁用该 Token 校验，并在 UI 提示用户可手动从 Cloudflare Dashboard 删除该 Secret。若用户没有自动安装器，需通过 Cloudflare Dashboard 手动配置一次该 Secret，不可公开无验证的 owner-claim 接口。
 - Node 只上报 Node/Contributor 公钥、所有者签名和控制证明，不得上报原始 Cloudflare Token、Deploy Hook URL 或私人数据。
 - Control Plane 对 Node 归属验证要避免“控制某个任意 URL 即声明拥有任意节点”；已登记 Node 必须验证当前官方证书及 Directory 认可的 Node Key，设置短时 challenge、request ID/nonce、证据到期和撤销状态。
 - 初次登记不能循环依赖“节点已经在 ACTIVE Directory”。新 Node 先以 JOINING 提交公钥和双向绑定意图，中心通过绑定 `network_id/node_id/endpoint/public_key/contributor_id` 的短时挑战验证控制权，再签 Admission Certificate，最后经健康与能力检查发布 ACTIVE；已登记节点则验证当前证书和归属。JOINING 不授予共享访问权益，不能靠无限注册随机公钥取得凭证。
@@ -1129,7 +1136,7 @@ SQL 原子条件：Contributor 为 ACTIVE，Key 版本/auth_epoch 未变化，�
 
 设备注册不传 Contributor 私钥。推荐让 Owner 扫码确认/签署新设备公钥，得到一次性 Owner Authorization；设备用自己的私钥回应短时 challenge。Control Plane 随后签发针对 `device_id`、特定 `contributor_id`、Namespace/Scopes 和期限的 Capability Token。Token 不应默认允许修改 Node 配置、执行 Deploy Hook 或影响私人同步。
 
-建议接口（后续 `docs/api.md` 冻结；Key 轮换与本机统计追加见 §13.11～§13.13）：
+建议接口（后续 `docs/api.md`（P2 创建）冻结；Key 轮换与本机统计追加见 §13.11～§13.13）：
 
 ```http
 POST   /v1/contributors/register
@@ -1306,7 +1313,7 @@ KISS Translator (Device Key + short-lived Capability)
 
 **不要把 Contributor 长期私钥作为 HTTP `Authorization: Bearer <private-key>`**。允许通过经 Owner Key 签发的独立有限期 Node Owner Capability 或经官方授权的 Device Capability 访问，`aud` 绑定指定 `node_id`；校验当前 Owner Key 版本、`auth_epoch` 与足够新的签名归属/撤销证明。正常历史归属证明不能让恢复前的旧 Owner grant 继续获得管理权。
 
-推荐响应（字段/单位以后在 `docs/api.md` 固定）：
+推荐响应（字段/单位以后在 `docs/api.md`（P2 创建）固定）：
 
 ```json
 {
@@ -1414,7 +1421,7 @@ Node 必须区分官方 Client Capability 和 Peer Node Certificate，两者不�
 
 **建议：新模块全面使用 TypeScript、Legacy JS 渐进迁移**，而不是为改语言先重写整个稳定的同步服务。
 
-- `apps/control-plane`、`packages/protocol`、`packages/auth`、`packages/crypto`、`packages/placement`、`packages/client-sdk`、`namespaces/*`、新 `apps/node/shared/*` 使用严格 TypeScript。
+- `apps/control-plane`、`packages/protocol`、`packages/auth`、`packages/crypto`、`packages/placement`、`packages/schemas`、`packages/namespaces`、`packages/client-sdk`、新 `apps/node/src/{artifact,identity,quota,replication,admin}` 使用严格 TypeScript。
 - `SyncObject` 与现有 `/sync`、`/rules` 处理器保留已有行为；只有 Golden Tests 和兼容迁移充分通过后才逐文件改为 `.ts`，不改旧盐/响应/DO Class Name/Binding。
 - 保留 Go/Docker 老后端 Go 语言，不为统一 TS 而删除。Shared Node 的 Go 实现未来基于跨语言 protocol fixtures。
 - 严格开启 `strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`（前期依包逐步），跑 `tsc --noEmit`、ESLint、Vitest、Wrangler typegen；Worker 使用 `wrangler types` 生成实际 bindings 的 `Env` 类型。<https://developers.cloudflare.com/workers/languages/typescript/>
@@ -1464,23 +1471,23 @@ POST /v1/admin/namespaces/publish         # 后台受限
 
 ### P0 — 基线备份、旧协议冻结（阻断项）
 
-**产出**：基线说明、Golden Tests、升级操作与回滚说明。  
-**任务**：冻结 `src/index.js` / Go 的行为、密码盐、API 形状、DO class、KV 懒迁移、时间戳逻辑；创建隔离测试环境。  
+**产出**：基线说明、Golden Tests、仅测试的 PR CI 工作流（不含发布凭据）、升级操作与回滚说明。\
+**任务**：冻结 `src/index.js` / Go 的行为、密码盐、API 形状、DO class、KV 懒迁移、时间戳逻辑；补齐 `pull_request` 测试检查；创建隔离测试环境。\
 **验收**：现有 Vitest 全绿 + Go Tests 全绿；人为生成旧 KV 记录后升级仍可取回；并发乱序不回退；隔离云端升级验证作为独立 E2E 证据，不将 Golden Tests 等同于“100% 端到端覆盖所有风险”。\
-**回滚**：恢复代码版本，数据布局不变。  
+**回滚**：恢复代码版本，数据布局不变。\
 **禁止**：本阶段加入公开 Artifact API、变更资源 ID 或清理 DO/KV。
 
-### P1 — 无行为变化的 Monorepo 重构
+### P1 — 无行为变化的 Monorepo 重构与 pnpm 切换
 
-**产出**：`apps/node`、`packages/*` 目录和兼容 `src/index.js`。  
-**任务**：提取旧同步 handler 与 DO 类；保留根 `wrangler.toml`、现有 npm scripts 或兼容别名；在 CI 运行 `npm test`, `npm run build`, `go test ./...`。  
-**验收**：所有 Legacy Golden Tests 无变化；生产影子环境可用，旧正式地址不用修改。  
+**产出**：`apps/node`、`packages/*` 目录、`pnpm-workspace.yaml` 与兼容 `src/index.js`。\
+**任务**：提取旧同步 handler 与 DO 类；保留根 `wrangler.toml` 与既有脚本入口；按决策 D-03 一次性切换为 `pnpm`（同步更新 CI 并移除根 `package-lock.json` 避免双 lockfile）；评估升级 `wrangler.toml` 的 `compatibility_date` 并验证 Legacy 回归。\
+**验收**：所有 Legacy Golden Tests 无变化；`pnpm -r test`、`pnpm run build`、`go test ./...` 通过；生产影子环境可用，旧正式地址不用修改。\
 **回滚**：切回旧代码，不涉及 DB 数据迁移。
 
 ### P2 — Shared Core 协议冻结
 
-**产出**：`docs/protocol.md`、`packages/protocol`、`packages/placement` 和规范化 fixtures。  
-**任务**：资源/候选/Submission ID、编码解释、固定能力组 HRW、历史交接与授权证据、PoP 目标绑定、元数据事件合并、版本协商及错误码；将 §18 对应项冻结到协议。\
+**产出**：`docs/protocol.md`、`docs/api.md`、`packages/protocol`、`packages/auth`、`packages/placement` 和规范化 fixtures（含 `speech.transcript/v1` 完整视频转写正反样例）。\
+**任务**：资源/候选/Submission ID、编码解释、固定能力组 HRW、历史交接与授权证据、PoP 目标绑定、元数据事件合并、版本协商及错误码；将[架构决策台账](decisions.md)中 P2 门禁项全部冻结到协议。\
 **验收**：跨运行确定性、输入字段顺序变化 ID 不变、实质不同输入 ID 不同；跨节点 PoP 转用、无授权状态及未知编码拒绝；Header/CORS 和鉴权链已有可复用契约/fixtures，未冻结项不能留给实现者猜测。\
 **回滚**：只影响尚未公开的共享 API。
 
@@ -1572,8 +1579,10 @@ P8 可用固定的隔离测试发布物演练安装。正式 Bootstrap 若按 §
 
 ### 16.1 建议的 CI 入口
 
+**P0（切换 pnpm 前）**：
+
 ```bash
-npm ci                 # 现有项目过渡期
+npm ci
 npm test
 npm run build          # Wrangler dry-run，不能推送生产
 
@@ -1581,7 +1590,19 @@ go test ./...
 go vet ./...
 ```
 
-进入 pnpm Monorepo 后可补充 `pnpm -r test`、`pnpm -r typecheck`、`pnpm -r build`，但**不得在未迁移 CI/Deploy Button 前移除已有 npm 命令**。
+**P1+（按决策 D-03 切换至 pnpm Monorepo 后）**：
+
+```bash
+pnpm install --frozen-lockfile
+pnpm -r test
+pnpm -r typecheck
+pnpm run build         # Wrangler dry-run，不能推送生产
+
+go test -race ./...
+go vet ./...
+```
+
+切换至 `pnpm` 时同步更新 GitHub Actions 与构建说明，并移除根目录 `package-lock.json` 以免双 lockfile 漂移；`deploy/node-bootstrap` 作为独立自包含子目录维护其自身锁文件。
 
 ### 16.2 最低限度 E2E 场景
 
@@ -1634,47 +1655,17 @@ AI 编码代理应优先提交**小型可审查 PR**，以测试验证行为，�
 
 ---
 
-## 18. 需要先验证或拍板的问题
+## 18. 架构决策与分阶段冻结门禁
 
-下表区分安全条件和未冻结的实现选择。候选方案可用于文档推演；涉及线协议、权限、数据保留或费用的选项须经后续协议评审记录后才可实现。标为待实测的能力不能因文档补齐就视为通过。
+所有**已拍板决策（D-01 至 D-10）**与**按阶段（P0–P10）划分的待冻结项**已独立维护在 [架构决策台账](decisions.md)，以便各阶段开发按需核对而不互相阻塞。
 
-| 议题 | 默认建议 | 需要验证 |
-|---|---|---|
-| 新安装入口 | `deploy/node-bootstrap` 完全自包含，personal 只依赖旧 KV/DO | 独立账户默认安装及 opt-in 后原地增补 D1/R2 的 E2E |
-| 旧用户自动升级桥接 | 先一次性手工升级 Bootstrap，再启用 Hook | 保留 Worker name、旧 bindings、老 DO 的升级脚本 |
-| 共享节点开关 | 默认 OFF，双重校验 | 空值/旧 Secret/失败安装情形 |
-| 个人/公共隔离 | 同 Worker 逻辑隔离，高安全用户可拆 Worker | 安全声明与审查机制 |
-| 首个 Namespace（场景已定） | 公开视频语音转写字幕 | P2 确认公开字段、媒体/音轨版本、完整性、时间单位与实例向量 |
-| 稳定目录续期 | 放置变化与签名有效期分开 | P2/P4 验长期不变、签发件重放、同 Epoch 分歧与不触发搬迁 |
-| 中心失联后的写入 | 有效证明为必要条件 | P2 定义最后成功刷新后的停写界限，和 §9.4、§13.13、§13.14 一起验收 |
-| 自升级 | 用户显式 opt-in，确切目标与递增指令序号 | §12.1.2 的目标传递、并发控制、运行回执、personal 可选状态设施与手工恢复 |
-| Node 私钥 | 节点身份签名，持久保存且不导出 | 存在本地 D1 时的保护与密钥轮换；不可视为全网 Root |
-| 大 Blob / 编码 | 初始严格限额；MVP 优先 identity，gzip 按 §7.6 候选路径验收 | 压缩字节/解压输出分别限额、接收时校验、客户端本地解压、HTTP 表示/Hash 绑定及 Free CPU/内存 |
-| 评分存储 | MVP 本地保守得分；官方规则和有限治理权威 | 投票授权、事件去重、同版本分叉和跨节点重建，不预设中心逐资源算分 |
-| 退出网络 | 停止新写入并更新 Directory | 已存公开数据的迁移/保留/删除和用户告知 |
-| Docker v2 | Cloudflare 协议冻结后再移植 | SQLite/FS Adapter、跨语言测试 |
-| 固定资格与 HRW | 签名能力组，实时容量不改 Owner | 能力组与 Namespace 的唯一映射、Schema 覆盖和不足双 Owner 行为；P2 |
-| Owner 交接 | 有界历史回查和旧源迁出（候选） | 历史窗口/数量/请求上限、源授权、保留期、当前吊销与回执；P2/P5 |
-| 副本故障域与部分命中 | 两个 Node 的回执只证明各自接纳 | P2/P5 决定同贡献者多节点的放置语义，验证新 Owner 已有 Y 时仍可发现旧 X 或明确告知不完整 |
-| 请求 PoP | 绑定网络、用途、目标节点/URI、方法和内容 | URL/query/Range/正文编码、nonce 原子性与业务幂等；P2/P6 |
-| 历史数据授权 | 内容签名独立于请求 PoP，状态按授权事件合并 | 接纳证据的可信时点、历史凭证到期、治理权限与 Tombstone 防复活；P2 |
-| 配额恢复 | 永久库存独立于周期预算，未知结果保守预留 | 状态迁移、同 Hash 并发、跨周期和崩溃点、零行 SQL、GC 竞争；P3 |
-| 读预算写放大 | 先量化逐操作预约；可选持久预扣小块 | 块大小/周期/消费者绑定、重启和重复 grant、保守消耗与统计口径；P3 |
-| 满载暂停 | 本地即时拒写，中心签名 READ_ONLY 后重算 Owner | 滞回/驻留/通知频率、降级回执、历史交接和恢复条件；P4/P5 |
-| 修复任务 | 最小持久租约、版本 CAS、退避与接纳策略 | 多 isolate、旧租约回执、任务清理、due 索引、本地清理抑制回填；P5 |
-| 灾难恢复 | B/C 默认撤销全部设备，正常轮换保留 | 授权代次、派生 grant、可疑 Node 复核和离线失效边界；P6 |
-| 撤销与设备席位 | 十个 ACTIVE Identity，不承诺物理设备上限 | 读/写/管理 TTL、时钟容差、撤销快照新鲜度与失败策略；P2/P6 |
-| 官方信任运行参数 | 固定信任根和网络 ID | 实际域名/生产公钥、目录有效期、Keyring 轮换、Node 证书续期与失效策略；P4 前 |
-| Node 首次准入与 Endpoint | JOINING 验证后签证，不循环要求已 ACTIVE | 所有权挑战、官方权益授予条件、域名范围/SSRF/重定向策略；P4/P6 |
-| 控制面容量 | 按活跃设备和操作类型建模，不宣称万节点免费 | 续签/心跳/D1/KV/目录大小预算、MVP 准入上限、迁移红线；P4/P6 |
-
-§7.4、§9.5、§10.5、§12.1.2、§13.3/§13.13 中新增的数值和报文字段均须进入最终 protocol fixtures 或部署规范，并有对应失败用例。本文的对象示意、SQL 和 Header 示例不能替代完整规范。
+§7.4、§9.5、§10.5、§12.1.2、§13.3/§13.13 中新增的数值和报文字段均须进入对应阶段的 protocol fixtures 或部署规范，并有对应失败用例。本文的对象示意、SQL 和 Header 示例不能替代完整规范；标为待实测的能力不能因文档补齐就视为通过。
 
 ---
 
-## 19. 官方文档与版本更新检查
+## 19. 官方文档参考与阶段验收矩阵
 
-> 以下为**开发期核对入口**，非永久不变的平台保证；以实际实施日的文档为准。
+> 以下为**开发期核对入口**，非永久不变的平台保证；以实际实施日的文档为准。历史平台核查、外部审查逐项复核（R01–R15）与启动前核查记录已归档至 [历史评审与核查归档](archive/review-log.md)。
 
 - 项目仓库：<https://github.com/fishjar/kiss-worker>
 - Cloudflare Deploy to Cloudflare：<https://developers.cloudflare.com/workers/platform/deploy-buttons/>
@@ -1694,27 +1685,13 @@ AI 编码代理应优先提交**小型可审查 PR**，以测试验证行为，�
 - RFC 9449（DPoP 目标 URI/方法及公钥绑定参考）：<https://www.rfc-editor.org/rfc/rfc9449>
 - D1 Worker API / batch 原子性：<https://developers.cloudflare.com/d1/worker-api/d1-database/>
 
----
-
-## 19.1 v3.2 原始平台核查记录（2026-10-11）
-
-本节保留原稿核查入口；本次实际重核项目和证据范围见 §19.3，未重核的能力不能仅凭本节视作已验证。
-
-- Cloudflare Workers Free 当前 100,000 请求/天与 10ms CPU/请求；中心必须测量，而非假设零成本：<https://developers.cloudflare.com/workers/platform/limits/>
-- Cloudflare Workers 原生 TypeScript / Wrangler 绑定类型生成：<https://developers.cloudflare.com/workers/languages/typescript/>
-- Cloudflare Workers WebCrypto 支持 Ed25519，但要验证实际 compatibility date：<https://developers.cloudflare.com/workers/runtime-apis/web-crypto/>
-- Cloudflare Workers Builds 支持自定义 production branch：<https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/>
-- GitHub Branch Protection / Rulesets：<https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets>
-- Cloudflare D1 每数据库是顺序执行查询的热点，不能简单通过单库承载无限节点：<https://developers.cloudflare.com/d1/platform/limits/>
-- R2、D1、Workers 的计费/额度规则属于会变化的平台参数，均应周期核对；Free Safe Mode 只是节点自身受控代码路径的保护，不能承诺全账户绝对零费用。
-
-## 19.2 v3.2 AI 开发任务新增验收矩阵
+### 19.1 AI 开发任务关键验收矩阵
 
 | 项目 | P 阶段建议 | 必须验收的行为 |
 |---|---|---|
-| `dev` / `master` 发布链 | P0 | 所有 PR 默认合入 `dev`；CI 不可从 `dev` 发布正式签名 release；正式构建绑定 `master` |
+| `dev` / `master` 发布链与 PR CI | P0 | 所有 PR 默认合入 `dev`；PR 触发仅测试 CI；CI 不可从 `dev` 发布正式签名 release；正式构建绑定 `master` |
 | Legacy 凭据隔离 | P0/P1 | `/sync` 只认既有 `AUTH_VALUE` 摘要，不能用 Network Key 访问；共享 API 反向亦不能 |
-| TypeScript 新架构 | P1/P2 | `tsc --noEmit` + Wrangler 类型检查通过；JS Golden Tests 与 Go Tests 不变 |
+| pnpm 与 TypeScript 新架构 | P1/P2 | 一次性切换 `pnpm` 并移除根 `package-lock.json`；`tsc --noEmit` + Wrangler 类型检查通过；JS Golden Tests 与 Go Tests 不变 |
 | Namespace 升级 | P2/P3 | `v1` 可继续读，`v2` 可新增；canonicalization 修改必须新 `namespace_id` |
 | 官方控制面强信任 | P4 | DNS/URL 被替换、恶意签名、跨 Network ID 不会导致 Node 入网 |
 | Contributor Key 轮换和恢复 | P6 | 同 ID/贡献历史保留；正常轮换保留合法设备，B/C 恢复撤销设备并重新授权；上限仍为十个 ACTIVE Identity；旧 Key 禁管理 |
@@ -1722,56 +1699,7 @@ AI 编码代理应优先提交**小型可审查 PR**，以测试验证行为，�
 | Node Owner 用量面板 | P3/P6 | KISS Translator 直连所有者 Node 查估算用量/额度；非所有者不能读；无需中心聚合 |
 | 控制面容量预算 | P4/P6 | Node 心跳及活跃 Device 读/写续签的独立成本模型；GET 峰值时中心请求不随 QPS 线性增加；超预算迁移计划 |
 
-> **阶段顺序安全修正**：旧 P3 单 Node 的共享 CRUD 可以先在本地/隔离测试网络开发，但上线到志愿者正式网络并开放任何共享读写前，必须完成 P4 官方信任锚和 P6 Key-only 准入。即 P3/P5 的功能性测试不等于可提前公开生产开关。
-
-## 19.3 本次文档验证记录（2026-10-22）
-
-本次范围为静态源码对照、官方资料核对、故障场景推演和 Markdown 一致性检查；未运行应用测试、部署演练、云端迁移或性能测试。上述验收清单仍是计划，不能写进未来 PR 作为已通过证据。
-
-| 已核对内容 | 依据与结论 | 未覆盖部分 |
-|---|---|---|
-| 本地 Legacy 基线 | §2 的 commit；`src/index.js`、`main.go`、`wrangler.toml`、`package.json`、工作流；旧路由/盐/DO 与文档主约束一致 | 远端 HEAD、生产绑定、测试运行及旧数据 E2E |
-| Free 参考值 | [Workers](https://developers.cloudflare.com/workers/platform/limits/)、[D1](https://developers.cloudflare.com/d1/platform/pricing/)、[KV](https://developers.cloudflare.com/kv/platform/pricing/)、[DO](https://developers.cloudflare.com/durable-objects/platform/pricing/)、[R2](https://developers.cloudflare.com/r2/pricing/)、[Builds](https://developers.cloudflare.com/workers/ci-cd/builds/limits-and-pricing/)；§13.1 表中数值与本次页面一致 | 用户账户实际计划、剩余额度和账单，无零费用保证 |
-| D1 能力边界 | [D1 API](https://developers.cloudflare.com/d1/worker-api/d1-database/) 的 batch 原子语义；[Limits](https://developers.cloudflare.com/d1/platform/limits/) 的单行上限 | SQL 具体实现、并发正确性、索引写放大 |
-| Hook 与升级 | [Deploy Hooks](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/) 触发分支构建、返回构建 ID，不能证明运行版本 | Bootstrap 目标传递、绑定/Secret 保留和运行确认 E2E |
-| PoP 安全思路 | [RFC 9449 §4.2–4.3](https://www.rfc-editor.org/rfc/rfc9449) 绑定方法/目标 URI/Token 公钥；本文补充目标节点和内容绑定 | 自定义 SAN 签名协议的实现和标准符合性 |
-| 分布式故障推演 | 新旧 Owner 不相交、恶意 Peer、跨月预约、部署目标竞争均需显式规则 | 未进行故障注入或模拟网络实测；§18 仍有冻结项 |
-
-本地文档检查已覆盖：84 个编号章节及 `§` 引用、Markdown 表格列数、代码围栏配对、3 个 JSON 示例可解析、旧冲突措辞扫描，以及 `git diff --check`。这只能验证文档结构和选定规则的一致性，不能证明协议实现正确；最终工作区差异仅应包含本 Markdown 文件。
-
-## 19.4 外部审查逐项复核与采纳记录（2026-10-23）
-
-对象为用户提供的 `已粘贴的文本.txt`，按其五组意见编号。其引述包含 v3.2 的匿名读和 1453 行附近的旧文本，不能直接作为当前 v3.2.1 的缺陷证据；本轮同时对照当前文档、本地 HEAD `976155e` 的相关源码和官方资料。外部审查是待验证材料，不授权执行其建议中的 CLI 或代码变更。
-
-| 编号 / 原意见 | 核对结论 | 本稿处理 |
-|---|---|---|
-| R01 / 一-1 鉴权冲突 | 对 v3.2 原稿成立；v3.2.1 的路由表、P6 已统一，当前没有默认匿名端点 | 保留 Key-only 约束；不重复报告已修项目，P3 的鉴权前置见 R14 |
-| R02 / 一-2 GET 预约与统计冲突 | 写放大风险合理，但原统计条款是“不额外写指标”；“少量必耗尽”未计默认 1500 请求/天，100000 是行写入而非 SQL 次数 | §13.3.1 明确预算/统计区别，保留严格基线，提出可验证的持久预算块；不采纳纯内存估算或事后同步替代硬预算 |
-| R03 / 二-1 按钮不能 provision D1/R2 | 绝对判断不成立：官方自动资源创建自 Wrangler 4.45.0 支持 KV/D1/R2，Deploy Button 也说明按配置创建资源；仓库为 4.118.0 | §4.1 保留 personal 不依赖共享资源，但依据是 opt-in/费用边界；自动创建、R2 订阅及 schema 初始化仍分别验收 |
-| R04 / 二-2 2MB/10ms 与 256KiB 分块 | CPU 风险成立，确定超时与 256KiB 阈值无实测依据；D1/网络等待不直接计 CPU，客户端 Hash 也不能取代服务端复算 | §7.5 要求完整路径测量、区分 CPU/内存/wall time，流式 Hash 只作实现候选，未通过则降低接纳能力 |
-| R05 / 二-3 D1 交互事务 | 平台边界判断正确；v3.2.1 已补条件 SQL/batch，但原 BEGIN/签名伪代码仍易误导 | 重写 §13.5 伪代码，签名在 SQL 外，状态/挑战/席位在原子 SQL 内复核，强调零行不会自动回滚依赖写入 |
-| R06 / 二-4 CORS 漏 Header | 对现有代码的判断不成立：`handleOptions()` 已回显请求头；新 Shared API 缺少明确白名单/Expose/错误响应验收的建议合理 | §5.2 增补完整 Shared 预检契约，Legacy 不改；OPTIONS 轻量处理且 internal 不提供浏览器入口 |
-| R07 / 三-1 满载与 top(3) | 持续满载导致新写失败/单副本风险成立；客户端临时 top(3) 会造成发现与 Owner 分歧 | §9.6 区分本地拒写与中心签名 READ_ONLY，后者更新 Epoch/交接；副本不足如实报告，绝不承诺始终双副本 |
-| R08 / 三-2 修复惊群 | 成立；单 isolate 的 inflight cache 不能跨实例去重，固定 5–10 分钟也不能代替租约/重试定义 | §10.6 与 repair_jobs 增加持久租约、版本 CAS、有界退避及成功摘要提示；不承诺 R2 exactly-once |
-| R09 / 三-3 淘汰回填循环 | 风险成立，v3.2.1 已默认不做自动物理 GC；“必须全网 Tombstone 才允许任何本地删除”过度限制节点所有者 | §10.6 默认不自动淘汰，显式本地清理尊重用户并抑制回填；局部保留策略与全网下架分开 |
-| R10 / 三-4 恢复保留恶意设备 | 安全风险成立，但“原样保留”原文位于正常轮换 A，不能直接说 B/C 已明定保留；B/C 确有授权重置空白 | §13.11 正常轮换保留，丢失/泄漏恢复默认撤销全部 Device/派生 grant，推进 auth_epoch，复核 Node 管理权；离线残存窗口仍明示 |
-| R11 / 四-1 Repair due 索引 | 对示例查询成立，复合主键不能替代按重试时间筛选的索引 | §8.1 增 state/next_retry_at 索引和租约字段，due 与过期租约回收分别检查查询计划 |
-| R12 / 四-2 Blob 引用 | 已有 Candidate 的 blob_hash 关联，不能说完全无引用；缺少索引/完整性与孤儿发现契约成立 | 增 blob_hash 索引、引用/预约核对契约；ref_count 不是必选或唯一真相，R2-only 孤儿需预约/核对游标 |
-| R13 / 四-3 缺配额/nonce DDL | 示例并非正式 Migration，不能据此断言已实现会报缺表；完整建表契约仍需显式化 | §8.1 标明非完整迁移并列配额/nonce/授权等必要实体；P3 必须验证空库/升级库及索引/约束 |
-| R14 / 五-1 P3/P6 顺序 | 方向合理；隔离 P3 可以早于正式身份生命周期，不应先实现可访问的匿名业务再补认证 | §15 明确 P2 鉴权协议/接口 → P3 dev 真实验签 → P4/P6 正式准入/生命周期，保留分期但前置校验链 |
-| R15 / 五-2 P0 与全部 E2E | 先冻结 Legacy 正确；“100% 端到端保护”不可作为无缺陷保证，Golden/集成/E2E 证据不可混同 | 保留 P0，要求旧 KV/DO 升级及并发的明确用例与隔离云端证据，不宣称覆盖所有风险 |
-
-**补充检查**：本轮还修正了 operation_id 不能因联合唯一键而接纳异内容重试、SUSPECT/READ_ONLY 与“必须 DEAD 才换 Owner”的冲突、私钥恢复前派生的 Node Owner grant，以及“创建资源”与“初始化 Schema”的区别。新增参数和候选机制均进入 §18，未直接改成已批准线协议。
-
-**证据与边界**：自动创建资源依据 [Cloudflare 公告](https://developers.cloudflare.com/changelog/post/2025-10-24-automatic-resource-provisioning/) 与 [Deploy Button](https://developers.cloudflare.com/workers/platform/deploy-buttons/)；事务/费用/索引依据 [D1 API](https://developers.cloudflare.com/d1/worker-api/d1-database/)、[Pricing](https://developers.cloudflare.com/d1/platform/pricing/)、[索引指南](https://developers.cloudflare.com/d1/best-practices/use-indexes/)；CPU/流式 Hash 依据 [Workers Limits](https://developers.cloudflare.com/workers/platform/limits/) 与 [Web Crypto](https://developers.cloudflare.com/workers/runtime-apis/web-crypto/)。源码核对仅说明已有预检逻辑，不代替真实浏览器验证。
-
-本轮只修改本 Markdown；内存 SQLite 已检查 3 个 SQL 示例可创建、Blob 外键声明存在，查询计划确认 Repair due 和 Blob 引用查询使用对应索引。这是文档示例检查，不是 D1 远端/并发/迁移验收。89 个编号章节及引用、表格列数、代码围栏、3 个 JSON 示例、15 条意见完整性、旧冲突措辞核对及 `git diff --check` 均已通过。未开发应用代码、运行应用测试、操作云端或验证 Free CPU。外部审查的结论不能简化为“再修四点即可安全上线”；§18 的协议冻结与各阶段实测门槛仍有效。
-
-## 19.5 开发启动复核（2026-11-30）
-
-- 基线：核对远端默认分支及 `dev/master` SHA、两套服务入口、Wrangler/Go/Docker 配置、两个 Actions 工作流和现有回归测试。客户端对照 `kiss-translator/dev@a0d5533` 的同步调用和 ASR 媒体身份。实际部署状态未访问。
-- 本地证据：Node 24.13.0，Vitest 7/7 通过；锁定的 Wrangler 4.118.0 本地 dry-run 成功，识别出 `SYNC_OBJECT` 和 `KV`；Go 1.26.3 的 `go test -count=1 ./...` 和 `go vet ./...` 通过。此次没有运行真实浏览器、race detector、跨版本云端升级或共享协议性能测试。
-- 交付与待定：已确认首个试点场景，补齐接手文档；大 KV 迁移、目录续期、部分命中交接、同所有者副本和中心失联停写分别进入对应阶段验收。§19.3–§19.4 的检查结果仅描述其当次文档版本。
+> **阶段顺序安全修正**：P3 单 Node 的共享 CRUD 可以先在本地/隔离测试网络开发，但上线到志愿者正式网络并开放任何共享读写前，必须完成 P4 官方信任锚和 P6 Key-only 准入。即 P3/P5 的功能性测试不等于可提前公开生产开关。
 
 ## 20. 最终架构原则与推荐启动任务
 

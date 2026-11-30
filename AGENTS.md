@@ -1,6 +1,6 @@
 # KISS Worker 开发约定
 
-当前发布的功能是 KISS Translator 的私人同步服务。接到共享网络任务时，先读[开发启动页](docs/development-start.md)上对应阶段的任务卡，再按需阅读总纲。普通同步问题直接从[旧协议契约](docs/legacy-sync-contract.md)和调用方入手。
+当前发布的功能是 KISS Translator 的私人同步服务。接到共享网络任务时，先读[开发启动页](docs/development-start.md)上对应阶段的任务卡与阅读路由，核对[架构决策台账](docs/decisions.md)，再按需阅读总纲。普通同步问题直接从[旧协议契约](docs/legacy-sync-contract.md)和调用方入手。
 
 ## 修改前
 
