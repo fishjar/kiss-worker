@@ -141,7 +141,7 @@ Existing users do not need to create a new Worker or reconfigure their clients:
 - GitHub Actions method: keep the name in `wrangler.toml` pointed at the existing Worker, configure `CF_ACCOUNT_ID` and `CF_API_TOKEN` in the fork, then run the workflow manually.
 - Command-line method: retain the existing Worker name and `KV` binding, then run `npm ci`, `npm run deploy`, and `npm run secret`.
 
-Back up KV before deploying the Durable Object version. Existing KV records migrate unchanged when each key is first accessed, after which Durable Object storage becomes authoritative. New writes are not copied back to KV, so export data added after the upgrade before rolling back to code that does not support Durable Objects.
+Back up KV before deploying the Durable Object version. The first access to each key attempts migration. After it succeeds, Durable Object storage becomes authoritative. Some large KV records can exceed the destination's single-record limit, so include representative records in upgrade testing. Before rolling back to a KV-only version, export and verify records added or changed since the upgrade. [Migration details](docs/legacy-sync-contract.md)
 
 ## Troubleshooting
 
@@ -204,6 +204,8 @@ docker compose up -d
 Back up `.env` and `data/` before upgrading. To build the image from local source, uncomment `build: .` in `docker-compose.yml` and follow your own image management process.
 
 ## Development and verification
+
+See the [contributing guide](CONTRIBUTING.md) and [repository coding guidelines](AGENTS.md) before submitting changes. The [development guide](docs/development-start.md) covers the planned shared network and the legacy compatibility baseline. Please use the [security reporting channel](SECURITY.md) for vulnerabilities.
 
 ```sh
 npm ci

@@ -141,7 +141,7 @@ npm start
 - GitHub Actions 方式：确保 `wrangler.toml` 中的名称仍指向现有 Worker，并在 Fork 中配置 `CF_ACCOUNT_ID` 与 `CF_API_TOKEN` 后手动触发工作流。
 - 命令行方式：保留现有 Worker 名称和 `KV` binding，执行 `npm ci`、`npm run deploy` 和 `npm run secret`。
 
-部署 Durable Object 版本前建议备份 KV。旧 KV 记录会在对应 key 首次访问时原样迁移，迁移完成后 Durable Object 是新数据的权威来源。新写入不会回写旧 KV，因此回滚到不支持 Durable Object 的旧代码前，应先导出升级后新增的数据。
+部署 Durable Object 版本前请备份 KV。每个 key 首次访问时会尝试迁移，成功后以 Durable Object 为准。较大的旧 KV 记录可能超出目标单条存储限制，升级演练应包含这类样本。新写入只保存在 Durable Object，回退到只读写 KV 的旧代码之前，应导出并核对升级后新增或修改的数据。[迁移边界](docs/legacy-sync-contract.md)
 
 ## 故障排查
 
@@ -204,6 +204,8 @@ docker compose up -d
 升级前建议备份 `.env` 和 `data/`。如果使用本地源码构建镜像，请取消 `docker-compose.yml` 中的 `build: .` 注释，并按自己的镜像管理流程升级。
 
 ## 开发与验证
+
+提交改动前请阅读[贡献指南](CONTRIBUTING.md)和[仓库代码约定](AGENTS.md)。共享网络的开发阶段、首个任务及兼容契约见[开发启动页](docs/development-start.md)。安全问题请按[安全报告说明](SECURITY.md)私下联系维护者。
 
 ```sh
 npm ci
