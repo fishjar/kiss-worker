@@ -7,9 +7,11 @@
 | 快速了解全局架构、数据流与路线图（人工审阅） | [架构设计概览](architecture-overview.md) |
 | 如何安装、部署个人同步 | [README](../README.md) |
 | 如何修改代码与提交贡献 | [AGENTS.md](../AGENTS.md)、[CONTRIBUTING.md](../CONTRIBUTING.md) |
+| 仓库目录结构与各模块落点 | [AGENTS.md（目录速查）](../AGENTS.md#仓库目录速查) · [运维与升级规范（演进细则）](specs/ops-and-upgrade.md#11-渐进式目录演进p1-实施) |
 | 旧客户端实际发送什么、两套后端有何差异 | [旧同步兼容契约](legacy-sync-contract.md) |
 | 哪些架构决策已拍板、当前阶段有哪些待冻结门禁 | [架构决策台账](decisions.md) |
-| 完整架构设计、安全边界与分期目标 | [架构总纲](kiss_worker_shared_artifact_architecture_v3_2_ai_development.md) |
+| 完整架构索引、全局红线与分期验收 | [架构总纲索引](kiss_worker_shared_artifact_architecture_v3_2_ai_development.md) |
+| 领域专题规范（AI 编码按需整篇加载） | [存储与配额](specs/storage-and-quota.md) · [协议与放置](specs/protocol-and-placement.md) · [安全与身份](specs/security-and-identity.md) · [运维与升级](specs/ops-and-upgrade.md) · [客户端集成边界](specs/client-integration.md) |
 | 历史平台核查与外部审查复核记录 | [评审归档](archive/review-log.md) |
 
 ---
@@ -18,14 +20,14 @@
 
 为减少上下文干扰，接手某个阶段任务时**只需读取对应行所列文档与章节**，无需通读全部历史记录：
 
-| 阶段 | 必读文档与章节 | 不需要加载 |
+| 阶段 | 必读文档（整篇加载，无需翻章节号） | 不需要加载 |
 | --- | --- | --- |
-| **P0 旧同步回归 + PR CI** | [AGENTS.md](../AGENTS.md)、本页 P0 任务卡、[旧同步兼容契约](legacy-sync-contract.md)、[Worker 测试](../test/worker.test.js)、[Go 测试](../main_test.go) | 无需加载总纲全文 |
-| **P1 Monorepo 与 pnpm 切换** | [AGENTS.md](../AGENTS.md)、本页 P1 任务卡、[架构决策台账](decisions.md)（D-03/D-04 与 P0/P1 门禁）、总纲 §2、§4、§13.15、§16.1 | 无需加载 §6–§13.14、评审归档 |
-| **P2 Shared Core 协议冻结** | 本页 P2 任务卡、[架构决策台账](decisions.md)（D-05/D-06/D-09 与 P2 门禁）、总纲 §5、§6、§7.4、§9、§10、§13.13 | 无需加载 §12、评审归档 |
-| **P3 单节点共享 CRUD 与配额** | `docs/protocol.md`、`docs/api.md`（P2 产出）、[架构决策台账](decisions.md)（D-08/D-10 与 P3 门禁）、总纲 §3、§7、§8、§13.1–§13.3、§13.12 | 无需加载 §12、评审归档 |
-| **P4–P6 控制面、复制修复与身份** | `docs/protocol.md`、`docs/api.md`、[架构决策台账](decisions.md)（P4–P6 门禁）、总纲 §9–§11、§13.4–§13.14 | 无需加载评审归档 |
-| **P8–P9 一键部署与自升级** | [架构决策台账](decisions.md)（P8–P9 门禁）、总纲 §4.1、§12、§16.2 | 无需加载评审归档 |
+| **P0 旧同步回归 + PR CI** | [AGENTS.md](../AGENTS.md)、本页 P0 任务卡、[旧同步兼容契约](legacy-sync-contract.md)、[Worker 测试](../test/worker.test.js)、[Go 测试](../main_test.go) | 无需加载 `docs/specs/*` 或总纲 |
+| **P1 Monorepo 与 pnpm 切换** | [AGENTS.md](../AGENTS.md)、本页 P1 任务卡、[架构决策台账](decisions.md)（D-03/D-04 与 P0/P1 门禁）、[运维与升级规范](specs/ops-and-upgrade.md) | 无需加载协议/安全/存储专题、评审归档 |
+| **P2 Shared Core 协议冻结** | 本页 P2 任务卡、[架构决策台账](decisions.md)（D-05/D-06/D-09 与 P2 门禁）、[协议与放置规范](specs/protocol-and-placement.md)、[安全与身份规范](specs/security-and-identity.md)、[客户端集成边界](specs/client-integration.md) | 无需加载运维升级专题、评审归档 |
+| **P3 单节点共享 CRUD 与配额** | `docs/protocol.md`、`docs/api.md`（P2 产出）、[架构决策台账](decisions.md)（D-08/D-10 与 P3 门禁）、[存储与配额规范](specs/storage-and-quota.md) | 无需加载运维升级专题、评审归档 |
+| **P4–P6 控制面、复制修复与身份** | `docs/protocol.md`、`docs/api.md`、[架构决策台账](decisions.md)（D-11 与 P4–P6 门禁）、[协议与放置规范](specs/protocol-and-placement.md)、[安全与身份规范](specs/security-and-identity.md)、[运维与升级规范](specs/ops-and-upgrade.md)（第 3 节） | 无需加载评审归档 |
+| **P8–P9 一键部署与自升级** | [架构决策台账](decisions.md)（P8–P9 门禁）、[运维与升级规范](specs/ops-and-upgrade.md) | 无需加载评审归档 |
 
 ---
 
@@ -58,11 +60,11 @@
 
 - **目标与依赖**：依赖 P1 合并。在实现首个共享 HTTP 接口前，冻结线协议、鉴权 PoP、HRW 放置与首个试点 Namespace，落盘至 `docs/protocol.md`、`docs/api.md` 及对应 `packages/` 与跨语言 fixtures。
 - **允许修改的范围**：创建 `docs/protocol.md`、`docs/api.md`；实现 `packages/protocol`、`packages/auth`、`packages/placement`、`packages/crypto`、`packages/schemas`、`packages/namespaces`（含 `speech.transcript/v1`）及单元测试/fixtures；更新 [架构决策台账](decisions.md) 中 P2 门禁状态。**禁止**改动 `legacy-sync` 行为或绑定云端生产资源。
-- **重点范围（决策 D-05 / D-06 / D-09）**：
+- **重点范围（决策 D-05 / D-06 / D-09 / D-12）**：
   - `speech.transcript/v1` MVP 仅支持**完整视频转写字幕**（不支持局部区间分段拼接），保留 `platform` 字段，首批使用合成公开视频 ID（优先 YouTube 形状）、两条不同音轨、剪辑后时长/媒体版本变化、两个模型生成不同 Candidate 的正反样例。
   - 明确 `resource_id`、`candidate_id`（统一使用 `candidate_schema_version`）、`submission_id` 的 JCS + 域分离算法与编码绑定。
-  - 冻结 Capability + Device PoP（跨节点防转用）、`/v1/*` 浏览器 CORS 白名单、稳定目录续期、有界历史交接、历史 Submission 授权证据与事件合并、中心失联停写边界。
-- **通过条件与交付证据**：两个独立测试运行对同一输入算出完全一致的 ID、HRW Owner（2 个不同 `node_id`）与签名校验结果；错轨、跨节点转用 PoP、篡改字段、未授权状态与超限输入均有失败测试向量覆盖；[架构决策台账](decisions.md) 中 P2 门禁项全部标为已冻结。
+  - 冻结 Capability + Device PoP（跨节点防转用；明确 `GET`/`HEAD` 只读不写 `nonce_replay_window`，仅写/管理接口持久化防重放）、客户端双写语义、`/v1/*` 浏览器 CORS 白名单、稳定目录续期、有界历史交接、历史 Submission 授权证据与事件合并、中心失联停写边界。
+- **通过条件与交付证据**：两个独立测试运行对同一输入算出完全一致的 ID、HRW Owner（强制 2 个不同 `fault_domain_id`/`contributor_id`）与签名校验结果；错轨、跨节点转用 PoP、篡改字段、未授权状态与超限输入均有失败测试向量覆盖；[架构决策台账](decisions.md) 中 P2 门禁项全部标为已冻结。
 
 ---
 
@@ -70,7 +72,7 @@
 
 | 时点 | 最小产出 | 可以据此作出的决定 |
 | --- | --- | --- |
-| P3 首次绑定 D1/R2 前 | 隔离环境的迁移与恢复说明，以及输入大小、CPU、子请求和预算测量记录 | 单节点是否可接受该试点负载 |
+| P3 首次启用 `SharedNodeObject` 前 | 隔离环境的 SQLite DO 迁移与恢复说明，以及输入大小、CPU、DO GB-s 和预算测量记录 | 单节点是否可接受该试点负载 |
 | P4–P6 正式试点前 | 当前信任边界与准入、撤销、目录续期、冷启动种子节点、退出、下架和恢复的故障验收记录 | 具备哪些证据后可开放持凭据读写 |
 | P8/P9 启用部署与升级前 | 用户安装、升级、失败恢复及回滚手册，附真实隔离构建结果 | 是否可以向用户承诺自动升级 |
 

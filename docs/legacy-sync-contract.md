@@ -38,3 +38,11 @@
 - 旧 KV 单值上限 25 MiB，SQLite-backed DO 当前官方上限为 key 和 value 合计 8 MB；业务记录封装与序列化也占空间。迁移能力取决于目标运行时，不能凭共享 Blob 的 1 MiB 默认值推导。隔离验收要观察首次写入结果与失败后的原 KV 记录。[KV 限制](https://developers.cloudflare.com/kv/platform/limits/) · [DO 限制](https://developers.cloudflare.com/durable-objects/platform/limits/)
 - Go 优先读 `APP_DATAPATH` 下以业务 key 的 SHA-256 命名的 `.json` 文件；文件不存在时再读允许的旧文件名。按 key 分片加锁，新数据写临时文件并原子替换，旧文件保留。回退到只认旧文件名的实现也需要处理新写入。
 - 云端演练至少分两类：已有 KV 的旧部署首次升级；已有 DO 记录的部署再次升级。前者比对源/目标记录，后者核对新写入后再升级仍能读回。回滚优先选择识别同一权威存储的版本；退回 KV-only 前须先导出并核对 DO 独有更新。[现有升级说明](../README.md)
+
+## 后续独立增强备忘（暂不并入 P0–P10 大版本计划）
+
+- **个人同步最近 10 次历史快照（无感升级，待 P0 Golden Tests 锁定后择机独立实施）**：
+  - **目标**：保持 `POST /sync`、`GET /rules?psk=` 现有协议、返回值与冲突语义完全不变，服务端在真正发生内容变更写入（`value !== current.value`）时额外保留最近 10 次历史快照（支持 `SYNC_HISTORY_LIMIT` 配置，默认 `10`，`0` 为关闭），防误覆盖/误删除。
+  - **Cloudflare Worker 约束**：保留原 `record` 键不变；历史快照在 `SyncObject`（SQLite-backed DO）内**逐条独立存储**（严禁将 10 份合并进单个 key 触发 8 MB 单值上限），并与 `record` 更新在同一事务内完成写入与裁剪。
+  - **Go / Docker 约束**：在现有按 key 分片锁内归档至 `${APP_DATAPATH}/history/{sha256(key)}/`，保留最近 10 份，不影响旧/新文件名读取与回滚。
+  - **取回方式**：初期支持通过 `cf durable-objects export` 或容器历史目录救急恢复；后续可按需新增复用 `POST /sync` `Authorization: Bearer` 鉴权的只读历史列表与版本读取接口（不放 URL query），对旧客户端零影响。
