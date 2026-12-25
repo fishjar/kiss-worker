@@ -1,5 +1,7 @@
 # 架构评审与版本核查归档
 
+> **仅供追溯，非现行规范。** 历史存储方案、配额、放置和升级结论可能失效。开发以[决策台账](../decisions.md)和[开发启动页](../development-start.md)为准。
+
 本文件归档 [架构总纲](../kiss_worker_shared_artifact_architecture_v3_2_ai_development.md) 演进过程中的平台核查记录、外部审查逐项复核表与开发启动前核查记录，供追溯使用。**当前有效的设计规范以总纲正文、[架构决策台账](../decisions.md) 与 [旧同步兼容契约](../legacy-sync-contract.md) 为准。**
 
 ---

@@ -12,19 +12,25 @@
 | 能力域 | `packages/client-sdk`（本仓库） | `kiss-translator`（扩展端） |
 |---|---|---|
 | 身份与密钥 | 提供 Key 生成接口、PoP / Submission 签名器、Capability 刷新调度器 | 负责本地安全存储（如 IndexedDB 非导出 `CryptoKey` 或受控本地存储），严格隔离 `AUTH_VALUE` 与 Contributor/Device Key；**禁止把身份私钥写入 Legacy `/sync`** |
-| 节点发现与路由 | 解析并验签 Official Trust Manifest、Directory、Revocation 快照；执行跨 `fault_domain_id`（不同 `contributor_id`）的 HRW Top 2 计算与有界历史回查 | 缓存快照至扩展本地存储；在设置页展示网络状态与测试网络标识 |
-| 字幕共享（`speech.transcript/v1`） | 构造白名单 `ResourceDescriptor`、执行 JCS 规范化、计算 `resource_id`/`blob_hash`/`candidate_id`、打包二进制上传请求，并**执行客户端双写（向 HRW Top 2 分别提交带各自 `target_node_id` PoP 的请求并汇总双副本回执）** | 提取公开视频元信息与完整转写字幕；判断是否公开可分发及是否超过 1 MiB（超限仅存本地）；弹出显式 opt-in 确认 |
-| 读路径验真与回退 | 下载后强制复算 `SHA-256 === blob_hash` 与 `candidate_id` 归属；单节点 MISS/验真失败/异常时自动切换第二 Owner 或触发历史发现 | 默认渲染高分结果并提供 `#2/#3` 候选一键切换，展示模型来源与质量提示；严禁把共享内容作为可执行 HTML/JS 注入页面 |
-| 节点所有者面板 | 封装直连自有 Node 的 `/v1/node/me/*` 与 `/v1/node/admin/*` 调用（携带设备绑定 Owner Capability + PoP） | 渲染节点用量估算、预算水位（含 DO 免费额度与可选 R2 计费提示）、活跃设备席位（`3/10`）、设备撤销、首次绑定向导与本地屏蔽入口 |
+| 节点发现与路由 | 解析并验签 Official Trust Manifest、Directory、Revocation 快照；执行跨 `fault_domain_id`（不同 `contributor_id`）的 HRW 至多两个目标的计算与上一版回查 | 缓存快照至扩展本地存储；在设置页展示网络状态与测试网络标识 |
+| 文件共享 | 根据类型与调用方提供的键计算 ID，校验大小、提交、汇总回执和有限重试 | 提供稳定键，确认公开与分发许可、用户授权，准备文件 |
+| 读取 | 校验资源引用与正文摘要，尝试其他目标及上一版目录，合并可见候选 | 自行选择和验证内容，不直接执行或注入共享内容 |
+| 节点所有者面板 | 封装直连自有 Node 的 `/v1/node/me/*` 与 `/v1/node/admin/*` 调用（携带设备绑定 Owner Capability + PoP） | 渲染节点用量估算、预算水位（含 共享账户额度风险与自动淘汰水位）、活跃设备席位（`3/10`）、设备撤销、首次绑定、资格与升级状态 |
 
 ---
 
 ## 2. 凭据存储与隐私红线
 
 1. **私人同步完全独立**：`legacy_sync_secret`（对应 `AUTH_VALUE`）沿用现有同步存储逻辑，绝不传入 `packages/client-sdk` 的共享网络鉴权层。
-2. **Contributor Owner Private Key 不外泄**：仅在所有者的可信本地环境用于签署高敏管理意图（绑定设备、绑定节点、Key 轮换），绝不通过 HTTP 发送给任何 Node 或 Control Plane。
+2. **统一入网 Key**：在扩展可信界面临时使用，仅本地签署挑战和管理意图。不得将原文发往控制面、志愿节点、网页或遥测，也不保存到设置、自动同步或设备备份。
 3. **Device Key 独立生成**：每个浏览器 Profile / 移动安装生成独立 `Device Key Pair`；扩展导出备份数据时，默认不把 Device 私钥静默混入跨设备同步包，以免多端克隆同一 `device_id`。
 4. **隐私数据不入网**：原始音频、私有视频 URL、用户 API Key、私人网页上下文、生词本与 `/sync` 密文绝不进入 `ResourceDescriptor` 或共享 Blob。
+
+### 2.1 字幕复用与提交
+
+调用项目统一 `namespace` 和 `resource_key`，负责字幕生成、文件切分与组合、兼容性及质量判断。无法确认公开与分发许可时仅存本地。SDK 按[协议](protocol-and-placement.md)原样传输单文件，超限时告知上限，不自动切分或重传。
+
+分别呈现 `local_only`（仅确认本地）、`stored`（一份确认）、`replicated`（两份确认）。副本可能自动淘汰，不作为备份承诺。扩展重启后按[补偿规则](protocol-and-placement.md)恢复任务，取消共享时清除待提交记录。
 
 ---
 
@@ -34,18 +40,21 @@
 
 | 错误类型 / 典型错误码 | HTTP 状态 | SDK 默认动作 | 扩展层提示建议 |
 |---|---|---|---|
-| `NODE_BUDGET_EXHAUSTED` / `NODE_CAPACITY_EXHAUSTED` | 429 / 507 | 按 `Retry-After` 缓存该节点退避，**改试同 Epoch 另一 Owner**；均不可写则转本地保存 | 提示“共享节点已达预算/容量，已保存在本地” |
-| `INSUFFICIENT_REPLICAS` / `SHARED_NODE_DISABLED` | 503 | 写路径停止并转本地保存；读路径尝试另一 Owner | 提示当前网络/节点暂不可写 |
+| `NODE_BUDGET_EXHAUSTED` / `NODE_CAPACITY_EXHAUSTED` | 429 / 507 | 按 Retry-After 退避，只重试未成功的目标 | 保留已有确认，说明预算或容量不足 |
+| `SHARED_NODE_DISABLED` | 503 | 刷新目录，尝试其他有效目标，无目标时本地保留 | 共享节点暂停服务 |
 | `CAPABILITY_EXPIRED` | 401 | 向 Control Plane 静默续签 Capability（带随机抖动），最多重试 1 次 | 续签失败时提示重新检查设备授权 |
+| `DEVICE_LIMIT_REACHED` | 409 | 不自动重试，允许凭入网 Key 管理席位 | 已登记 10 台，请撤销一台后重试 |
 | `DEVICE_REVOKED` / `CONTRIBUTOR_SUSPENDED` | 403 | 停止重试并清除本地失效凭证 | 明确提示设备已被撤销或账户受限，引导重新授权 |
-| `ARTIFACT_TOO_LARGE` | 413 | 不重试，立即降级为本地保存 | 提示超出当前 1 MiB 共享上限，仅本地保存 |
-| `DISCOVERY_INCOMPLETE` | 待冻结 | 不视作“全网永久丢失”，按产品策略提示或允许本地重新生成 | 提示“部分历史节点暂不可达，未查到可用字幕” |
-| 验签失败 / Hash 不匹配 / `NETWORK_ID_MISMATCH` | 本地校验 / 403 | 丢弃响应、标记节点异常并切换另一 Owner | 记录本地脱敏诊断事件，不展示未验真内容 |
+| `ARTIFACT_TOO_LARGE` | 413 | 停止重试该文件，向调用方返回超限信息 | 提示单文件超限，由调用方决定如何处理 |
+| 未命中或目标不可达 | 404 或请求异常 | 按协议有限回查，区分未命中和请求失败 | 可本地重新生成 |
+| 验签失败 / Hash 不匹配 / `NETWORK_ID_MISMATCH` | 本地校验 / 403 | 丢弃并标记异常，有其他合法目标时再切换，否则停止使用本次结果 | 记录本地脱敏诊断事件，不展示未验真内容 |
 
 ---
 
-## 4. 首次绑定与新设备授权交互契约
+## 4. 首次入网与设备管理
 
-- **Node 首次绑定（Owner Setup）**：扩展向导引导用户配置一次性 `OWNER_SETUP_TOKEN` → 展示节点 URL 与公钥供用户确认 → 调用 Node `POST /v1/node/setup/bind` 与 Control Plane 完成两阶段绑定 → 成功后提示用户可手动在 Cloudflare Dashboard 删除该 Secret 并离线备份 Contributor Key / Recovery Key。
-- **新设备授权（10 席上限）**：新设备生成独立 Device Key → 生成授权二维码/短码 → 持有 Contributor Key 的可信端确认签署一次性 Owner Authorization → 新设备用自身私钥回应 Control Plane 挑战并换取短期 Capability。
-- **应急恢复被动告警**：当 Control Plane 在续签或状态查询响应中返回 `recovery_in_progress` 标记时，扩展须在 UI 弹出醒目安全告警，允许原主 Key 在延迟窗口（≥ 48–72 小时）内中止未授权恢复。
+- **首次入网**：向导生成统一入网 Key 并提示单独备份。用一次性 `OWNER_SETUP_TOKEN` 完成节点绑定，成功后可清理该 Secret。获 NetworkGrant 后自动登记首台设备。展示离线宽限、只读保留与退出撤销规则。
+- **新设备**：唯一必填项是入网 Key。粘贴后自动完成[设备登记](security-and-identity.md)，成功即清空输入并使用设备凭证。失败也清空，区分无效 Key、资格暂停与设备已满。日常启动不要求重复粘贴。
+- **设备管理**：显示已用席位、设备标签或短 ID、当前设备和最近使用时间。支持逐台撤销。即使第 11 台也能凭 Key 释放旧席位后再登记。撤销本机时退出共享，其他设备继续使用。界面提示泄漏时须紧急换 Key。 撤销后只有用户主动重新粘贴当前 Key，才能生成新设备身份并重新挑战。
+- **节点资料**：沿用所有者面板，节点名称与联系邮箱均可跳过、修改和清空。按[存储规范](storage-and-quota.md)直连自有节点，不随入网 Key 在设备之间复制。
+- **退出**时提示确认状态、旧身份失效及远端缓存可能继续存在。重开或换账户执行全新入网流程，不关联旧数据。

@@ -7,8 +7,8 @@
 ## [Unreleased]
 
 ### Added
-- 完成 Shared Artifact Network（共享结果网络）架构设计文档、决策台账（D-01 至 D-12）与分领域专题规范（`docs/specs/`）。
-- 新增旧同步兼容契约（[docs/legacy-sync-contract.md](docs/legacy-sync-contract.md)）与开发启动任务卡（P0–P2）。
+- 修订共享缓存网络架构、决策台账（D-01 至 D-21）与专题规范，明确类型与调用方资源键、多文件去重、退出重入隔离、单副本成功、单 Key 入网、设备管理、可选节点资料、自动淘汰及升级验收条件。
+- 新增[旧同步兼容契约](docs/legacy-sync-contract.md)、P0–P3.5 任务卡、[实施进度](docs/implementation-status.md)与[验证矩阵](docs/test-matrix.md)。
 - 补充项目行为准则（[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)）与更新日志（本文件）。
 
 ### Baseline（当前已发布个人同步能力）

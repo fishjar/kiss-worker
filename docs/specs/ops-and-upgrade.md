@@ -27,19 +27,17 @@ kiss-worker/
 │   ├── namespaces/              # Namespace Policy 注册表
 │   └── client-sdk/              # 跨端共享客户端 SDK
 ├── deploy/node-bootstrap/       # 新用户一键部署自包含子目录（独立 package.json 与 lockfile）
-├── legacy/docker-go/            # Go 后端（晚于 Cloudflare 稳定版再评估迁移，P0–P1 留根目录）
+├── main.go / main_test.go       # P0–P9 保留根目录 Go 兼容入口
 └── docs/                        # development-start.md, decisions.md, legacy-sync-contract.md, specs/
 ```
 
 ### 1.2 两类安装入口与 DO 保护红线
 
 - **A. 已有用户：原地升级路径（最高优先级）**
-  - 保持现有 Worker 名称、URL、`KV`、`SYNC_OBJECT`、`AUTH_VALUE` 不变；根目录 [wrangler.toml](../../wrangler.toml) 仅声明旧 `KV`/`SYNC_OBJECT` 与可选的声明式 `[exports.SharedNodeObject]`（**不硬编码 D1/R2 绑定、不默认配置高频 Cron**）。老用户升级代码即可无缝保留 `personal` 零开销，未来 opt-in 启用共享时**无需绑卡、无需在控制台新建 D1/R2**。
-  - 若 P10 面向大容量/付费节点引入可选 D1 + R2 Adapter，须通过独立配置文件（如 `wrangler.shared.toml` 或独立环境）注入绑定，绝不污染根目录默认配置。
+  - 保持现有 Worker 名称、URL、`KV`、`SYNC_OBJECT`、`AUTH_VALUE` 不变。在[根目录配置](../../wrangler.toml)独立声明共享类和绑定。personal 不启动共享任务。
   - 停在旧构建脚本的用户 Fork 必须先完成一次手工/向导式 Bootstrap 迁移，再启用自动拉取；禁止用 Deploy Button 新建同名不同资源的 Worker 冒充原地升级。
 - **B. 新用户：Deploy Button → 自包含 `deploy/node-bootstrap`**
-  - 不得依赖 `../../packages` 或 `workspace:*`；默认安装仅需 `KV`、`SYNC_OBJECT`、`SHARED_NODE_OBJECT`（按需 opt-in 启用）与 `AUTH_VALUE`，**免 R2 绑卡、免外部数据库初始化**。
-  - **平台事实与产品选择分离**：Cloudflare R2 强制要求账号绑定支付方式才能启用；MVP 采用 `SharedNodeObject`（SQLite-backed DO）使新老用户均可在纯 Free 免绑卡账户下直接开启共享节点。
+  - 不得依赖 `../../packages` 或 `workspace:*`；默认安装仅需 `KV`、`SYNC_OBJECT`、`SHARED_NODE_OBJECT`（按需 opt-in 启用）与 `AUTH_VALUE`。共享绑定在明确启用后使用。
 - **禁止误迁移既有 DO**：保留 `[exports.SyncObject]` 导出名与 `storage = "sqlite"` 声明；新增的 `[exports.SharedNodeObject]` 必须使用独立类名与独立绑定名，与 `SyncObject` 物理隔离；不得将 `exports` 与旧 `migrations` 混用，也不得新建 `SyncObjectV2` 冒充无损升级。
 
 ---
@@ -59,25 +57,23 @@ feature/* → PR → dev → CI / staging / test fixtures
 - `dev` 是唯一日常开发集成分支，AI 不得直接 push `master`；`master` 仅经审核 Release PR 合入并配置分支保护。
 - 正式生产部署仅绑定 `master`；`dev` 只能部署至独立 staging 环境。Git Tag、签名 Manifest 与产物须与 `master` 对应 commit 严格一致。
 
-### 2.2 Deploy Hook 自升级边界与签名稳定版清单（决策 D-12，P9 阻断项）
+### 2.2 一次配置的签名自动升级（D-12、D-16）
 
-为避免志愿节点部署后长期无人维护导致协议碎片化，**保留 Deploy Hook 自动升级机制（首次部署一次性设高门槛配置 `DEPLOY_HOOK_URL`，换取长期免维护）**，同时砍掉容易出错的“Build 反查运行中 Node `/v1/node/deploy-target`”反向回调：
+独立于工程重构和协议冻结，可在 P0 前后尽早在隔离环境验证最小原型。P8/P9 的新安装、原地升级和失败恢复验收通过后，才可开放外部志愿者试点。
 
-- **`DEPLOY_HOOK_URL` 只存用户本地 Worker Secret，绝不上传中心**；`Build-time Secret` 与 `Worker Runtime Secret` 分属不同域；Release 产物不得覆盖用户的 `wrangler.toml` bindings、Worker name、资源 ID 或本地开关；运行时 Worker 绝不自行下载执行远程 JS。
-- **平台事实**：Deploy Hook POST 仅触发绑定分支构建，不自动传递 Runtime 的 D1/DO 或 Runtime Secret；返回 `build_uuid` 不代表新版本已运行。
+1. **建立信任**。用户从核验过的官方版本安装自包含 Bootstrap，固定初始 Offline Root 公钥、依赖锁和部署命令，保护用户仓库的构建分支。Bootstrap 更新也须由已信任版本验证签名和摘要。若分支或构建权限已失守，停止自动升级并从已知可信版本手工重建。
+2. **一次配置**。连接 Workers Builds，显式选择自动升级并设置一次运行时 Secret `DEPLOY_HOOK_URL`。不得记录或上传 Hook、用户 Cloudflare API Token。构建环境与运行时 Secret 隔离。personal 不依赖共享 Alarm，可手工升级。
+3. **发布与触发**。Offline Root 签署静态 `release-channel-stable.json`，绑定网络、发布序号、目标版本、产物摘要和有效期。共享节点由统一 Alarm 每日检查一次并加随机抖动，验证签名和更高序号后持久记录意图，受冷却、单任务互斥及每日一次触发限制。POST 只触发指定分支。重复返回的 `build_uuid` 关联同一任务。
+4. **安全部署**。构建从静态源独立验签，不反查运行中的节点。下载精确版本产物，执行前核对 SHA-256。用户的名称、域名、Secrets、KV 和 DO 绑定及本地开关不得被产物覆盖。首次安装必须确认无既有部署。升级须在同一部署互斥区内从可信持久记录核实最高已部署 `release_sequence`，部署前重查，拒绝回退和过期任务。同序同摘要幂等，同序异摘要拒绝。无法验证历史、锁或版本归属时停止自动部署，禁止以临时构建缓存代替持久记录。
+5. **确认与恢复**。记录待触发、已触发、构建中、构建成功、已部署、运行确认及失败或未知状态。使用可验证的构建结果区分构建成功与部署成功，只有新 Runtime 的签名回执匹配节点、版本、序号和产物摘要才标记 VERIFIED。超时先核对部署状态，失败退避，状态不明禁止盲目重发。必要时停用 Hook，手工恢复同布局已知良好版本。正式回滚发布更高序号的新签名清单，Schema 按 Expand → Deploy → Contract 演进。
+6. **统一生产入口**。Hook、Git 自动构建、Actions、CLI 均受相同发布检查约束，禁止普通 push 或 dispatch 绕过门禁。保留生产配置原状直到单独实施发布任务。
 
-**简化后的部署协议必须满足**：
-1. **官方静态签名稳定版清单**：官方在静态 CDN 发布由 Offline Root 签名的 `release-channel-stable.json`，绑定 `network_id`、单调递增 `release_sequence`、确切 `target_version`（Git Tag）、产物 SHA-256 与有效期。回滚必须签发**更高 `release_sequence`** 的新清单，重放旧清单无效。
-2. **Runtime 触发**：Node 在低频检查到更高 `release_sequence` 且本地 `AUTO_UPGRADE_ENABLED=true`、满足冷却与每日触发上限（默认 1 次/天）时，持久化触发记录并 POST 本地 `DEPLOY_HOOK_URL`。
-3. **Bootstrap 构建自验签（无反向回调）**：无论是首次一键安装还是后续 Hook 自动升级，Bootstrap 构建脚本均直接从官方静态 CDN 拉取 `release-channel-stable.json`，用内置 Offline Root 公钥验签并核对产物 SHA-256 后拉取构建部署，**不反查运行中的 Node**，彻底消除反向回调循环依赖与目标漂移风险。
-4. **状态与回执**：状态区分 `PENDING → TRIGGERED → BUILDING → DEPLOYED → VERIFIED` 与 `FAILED/UNKNOWN`；仅当新 Runtime 启动并返回带产物标识与 `release_sequence` 的签名心跳/回执才标记 `VERIFIED`。
-5. **`personal` 模式降级**：未启用 `SharedNodeObject` 的 `personal` 模式仍支持手工同步 Fork 升级或按需配置 Hook。
-6. **受控发布与迁移**：生产的 Git 自动构建、Actions、Hook 与 CLI 须统一受控，禁止 `master` 普通 push 或外部 dispatch 直接 `wrangler deploy` 覆盖已签发版本；增量 Schema Migration 遵循 `Expand → Deploy → Contract`。
+[Deploy Hooks](https://developers.cloudflare.com/workers/ci-cd/builds/deploy-hooks/) 只提供有限窗口去重，不能充当部署锁。[Builds Configuration](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/) 支持自定义部署命令。独立原型必须验证实际构建权限、持久序号来源、并发互斥、回执和首次配置步骤，记录可复现方案。未证实前不得承诺平台自动提供这些能力。
 
 ### 2.3 Cloudflare Error 1042 与后台调度运维边界
 
-- **Error 1042（同账号/同域 Worker 互调拦截）**：Cloudflare 默认阻止同一账号或同一 Zone 下的 Worker 通过公网 `fetch()` 互调（含 `*.workers.dev`）。官方 Control Plane 与冷启动期 2–3 个种子节点必须部署在**独立的 Cloudflare 账号**下；P4/P5 联调须核验 `global_fetch_strictly_public` 兼容性标志。
-- **后台任务与 `personal` 零开销**：节点心跳、快照刷新与过期记录清理优先由 `SharedNodeObject` 的 **DO Alarm** 按需触发（仅共享启用时激活），不在根目录默认 `wrangler.toml` 声明高频 Cron，避免白白消耗 `personal` 老用户的 Workers 免费请求额度。
+- 同 Zone 的 Route、workers.dev 和 Custom Domain 行为不同。按目标分别验证默认 fetch、`global_fetch_strictly_public` 及适用时的 Service Binding。Custom Domain 支持同 Zone 调用。1042 也可能表示 workers.dev 路由关闭或尚未传播，不能推断账户归属。官方种子节点优先分账户部署以隔离额度。[错误说明](https://developers.cloudflare.com/workers/observability/errors/) · [Custom Domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) · [Fetch](https://developers.cloudflare.com/workers/runtime-apis/fetch/)
+- 遵循[单一 Alarm 调度与重试规则](storage-and-quota.md)，区分普通 Worker 和 DO 的 CPU、调用与时长预算。
 
 ---
 
@@ -92,7 +88,8 @@ feature/* → PR → dev → CI / staging / test fixtures
 $$R_{\text{day}} \approx N \cdot \frac{24}{h} + D \cdot \frac{24}{T_r} + D \cdot f_w \cdot \frac{24}{T_w} + R_{\text{snapshots}} + R_{\text{admin}}$$
 
 其中：`N` 为节点数、`D` 为活跃设备数、`h` 为心跳间隔小时、`Tr/Tw` 为读/写凭证有效小时、`fw` 为持续写设备比例。
-- **关键修正（撤销快照与 Tombstone 成本项 $R_{\text{snapshots}}$）**：Directory、Namespace Registry、Rules、**撤销快照（Revocation Snapshot）与全网 Tombstone 增量**必须采用**按版本号固定 URL 的不可变静态快照 + CDN / ETag 缓存**（可托管于静态 CDN / R2 公开只读镜像 / jsDelivr 等，依靠离线签名验真），**严禁**让万级节点每 15 分钟穿透至 Control Plane Worker / D1 轮询。
+- 假设心跳 2 小时、读凭证 24 小时、写凭证 2 小时、持续写设备占 10%，每千节点加一万设备约 34,000 请求/天，双倍规模约 68,000。万节点仅心跳即 120,000。另计准入与低频合成探测、注册、重试、管理、静态源回源与控制面 D1 读写行。此为估算，写凭证按需续签。
+- CDN 发布签名短缓存 `latest.json`，列出网络、单调序号、有效期以及 Directory、Namespace、Rules、Revocation、Tombstone 各自的版本、不可变 URL 和摘要。先发布版本文件再切换索引。节点验证签名和防回退记录，只取变化文件，校验后原子替换。ETag/304 不续签，缺版本或过期按授权时效降级，禁止逐请求访问中心。
 - **容量红线与解耦**：连续 7 日预测超 Workers Free 70% 或 D1 热点逼近阈值时，立即降频、扩缓存、升级付费或迁移托管。中心持久层封装为 `ControlRepository`，协议与签名不绑定 Cloudflare，支持平滑迁往 Docker + SQLite/PostgreSQL 等自托管环境。
 
 ### 3.2 Control Plane MVP 运维与治理策略（已拍板决策 D-11）
@@ -107,7 +104,7 @@ $$R_{\text{day}} \approx N \cdot \frac{24}{h} + D \cdot \frac{24}{T_r} + D \cdot
 | 节点成员治理 | 审核/封禁恶意节点、强制切 `READ_ONLY` 或 `DISABLED`、触发重签 Directory | 新 Epoch 签名 Directory 快照 |
 | 身份与密钥治理 | 封禁滥用 Contributor、紧急吊销 Device/Online Key、处理异常恢复审计 | 新版本签名 Revocation Snapshot |
 | 内容合规治理 | 对违规/版权争议 Resource 或 Candidate 签发全网 Tombstone 或显式恢复事件 | 签名 Tombstone 增量快照 |
-| 协议与发布治理 | 签发新 Namespace Manifest、评分 Rules、灰度/回滚 Release 部署指令 | 不可变签名 Manifest / Release |
+| 协议与发布治理 | 签发新 Namespace Manifest、类型访问策略、灰度/回滚 Release 部署指令 | 不可变签名 Manifest / Release |
 | 可观测只读页 | 展示在线/异常节点数、当前 Epoch、Control Plane Workers/D1/KV 配额水位 | 只读 `/v1/control/status`（脱敏） |
 
 ---
@@ -130,7 +127,7 @@ $$R_{\text{day}} \approx N \cdot \frac{24}{h} + D \cdot \frac{24}{T_r} + D \cdot
 - **阶段二（P10：Go 版 Shared Node，待 P2 协议与 fixtures 冻结后实施）**：
   - **P10.1 协议内核对齐**：实现 JCS、域分离 ID、Ed25519 证书链/PoP、跨故障域 HRW 与 Namespace 校验，100% 通过 P2 冻结的跨语言 fixtures（不要求与 TS 逐行同构，要求线协议、Hash、签名、HRW 与错误码完全兼容）。
   - **P10.2 隔离存储与配额**：共享元数据（SQLite WAL）、内容寻址文件 BlobStore 与磁盘/流量 QuotaGuard 强制落盘于独立子目录 `${APP_DATAPATH}/shared/`，与平铺在 `${APP_DATAPATH}` 下的旧私人 `.json` 文件物理隔离；默认同样 `NODE_PROFILE=personal` / `SHARED_NODE_ENABLED=false`，防止老用户拉新镜像后静默开启共享。
-  - **P10.3 共享 API 与入网**：实现 `/v1/*` 路由、两阶段绑定、心跳/快照拉取、客户端双写接纳与 `/v1/internal/repair`；天然规避 Cloudflare Free 10ms CPU 与 1 MiB 限制（可配置更高本地配额）。
+  - **P10.3 共享 API 与入网**：先落实独立审核或身份验证，再接入节点绑定、心跳、目录和 Repair。遵守相同的 Namespace、大小限制和单副本成功语义。
   - **P10.4 镜像签名与升级闭环**：将多架构 Docker 镜像的不可变 `@sha256:...` Digest 纳入官方签名的 `release-channel-stable.json`。
 
 ### 5.2 Docker 节点升级与回滚边界

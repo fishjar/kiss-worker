@@ -37,6 +37,10 @@
 - Worker 使用原业务 key 调用 `SYNC_OBJECT.idFromName(key)`。对象内权威记录位于 `record`。缺记录时读同名旧 KV，连同空串值和时间戳迁入；写入只更新 DO。保留部署名、同一 KV namespace、`SYNC_OBJECT`、具名导出 `SyncObject` 和 SQLite 声明。当前 `compatibility_date` 为 `2023-07-28`。
 - 旧 KV 单值上限 25 MiB，SQLite-backed DO 当前官方上限为 key 和 value 合计 8 MB；业务记录封装与序列化也占空间。迁移能力取决于目标运行时，不能凭共享 Blob 的 1 MiB 默认值推导。隔离验收要观察首次写入结果与失败后的原 KV 记录。[KV 限制](https://developers.cloudflare.com/kv/platform/limits/) · [DO 限制](https://developers.cloudflare.com/durable-objects/platform/limits/)
 - Go 优先读 `APP_DATAPATH` 下以业务 key 的 SHA-256 命名的 `.json` 文件；文件不存在时再读允许的旧文件名。按 key 分片加锁，新数据写临时文件并原子替换，旧文件保留。回退到只认旧文件名的实现也需要处理新写入。
+
+**已知缺陷（P0 单独跟踪）**。Windows 空数据目录首次通过 `POST /sync` 写入时，255 个 ASCII 字符返回 200，256 和 512 个返回 500，513 个返回 400。对照组 `中` 重复 170 次再加 `ab` 和 `x/` 后接 510 个 `a` 同为 512 字节，均返回 200。
+
+[Go 读取路径](../main.go)在摘要文件缺失时尝试旧文件名，超长文件名的读取错误未按文件不存在处理。协议仍允许 512 个 UTF-8 字节。保留复现证据，独立修复并补其他系统回归，不把 500 写成预期成功条件。
 - 云端演练至少分两类：已有 KV 的旧部署首次升级；已有 DO 记录的部署再次升级。前者比对源/目标记录，后者核对新写入后再升级仍能读回。回滚优先选择识别同一权威存储的版本；退回 KV-only 前须先导出并核对 DO 独有更新。[现有升级说明](../README.md)
 
 ## 后续独立增强备忘（暂不并入 P0–P10 大版本计划）
